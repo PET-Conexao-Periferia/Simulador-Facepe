@@ -587,12 +587,36 @@ function LineChart({ s1, s2, currentWeek }: { s1: ScenarioResult; s2: ScenarioRe
   );
 }
 
+// ─── useMediaQuery ────────────────────────────────────────────────────────────
+function useMediaQuery(query: string) {
+  const [matches, setMatches] = useState(() => (typeof window !== "undefined" ? window.matchMedia(query).matches : false));
+  useEffect(() => {
+    const mql = window.matchMedia(query);
+    const onChange = () => setMatches(mql.matches);
+    onChange();
+    mql.addEventListener("change", onChange);
+    return () => mql.removeEventListener("change", onChange);
+  }, [query]);
+  return matches;
+}
+
 // ─── Screen 2 ─────────────────────────────────────────────────────────────────
 
 function Screen2({ hypothesisId, cityId, hypothesisText, onBack }: {
   hypothesisId: string; cityId: string; hypothesisText: string; onBack: () => void;
 }) {
   const hyp = HYPOTHESES.find((h) => h.id === hypothesisId)!;
+  const isNarrow = useMediaQuery("(max-width: 900px)");
+  const isPhone = useMediaQuery("(max-width: 560px)");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  useEffect(() => { if (!isNarrow) setSidebarOpen(false); }, [isNarrow]);
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSidebarOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sidebarOpen]);
   const [cidade, setCidade] = useState(cityId);
   const [r0Pct, setR0Pct] = useState(0.5);
   const [semPct, setSemPct] = useState(0.515);
@@ -687,20 +711,44 @@ function Screen2({ hypothesisId, cityId, hypothesisText, onBack }: {
   };
 
   return (
-    <div style={{ display: "flex", height: "100vh", background: C.bg, overflow: "hidden" }}>
+        <div style={{ display: "flex", height: "100dvh", background: C.bg, overflow: "hidden" }}>
       <style>{`@keyframes pulse-dot { 0%,100%{opacity:1} 50%{opacity:0.3} }`}</style>
 
-      {/* ── SIDEBAR ──────────────────────────────────────────────────────── */}
-      <aside style={{ width: 270, flexShrink: 0, background: C.surface, borderRight: `0.5px solid ${C.border}`, display: "flex", flexDirection: "column", overflowY: "auto" }}>
+      {isNarrow && (
+        <div
+          onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
+          style={{ position: "fixed", inset: 0, background: "rgba(1,4,9,0.65)", zIndex: 40, opacity: sidebarOpen ? 1 : 0, pointerEvents: sidebarOpen ? "auto" : "none", transition: "opacity 0.25s ease" }}
+        />
+      )}
 
-        <div style={{ padding: "14px 16px", borderBottom: `0.5px solid ${C.border}` }}>
+      <aside
+        id="sim-sidebar"
+        aria-hidden={isNarrow && !sidebarOpen}
+        style={{
+          width: isNarrow ? "min(300px, 85vw)" : 270,
+          flexShrink: 0, background: C.surface, borderRight: `0.5px solid ${C.border}`, display: "flex", flexDirection: "column", overflowY: "auto",
+          ...(isNarrow ? {
+            position: "fixed" as const, top: 0, left: 0, bottom: 0, zIndex: 50,
+            transform: sidebarOpen ? "translateX(0)" : "translateX(-100%)",
+            visibility: sidebarOpen ? "visible" : "hidden",
+            transition: `transform 0.25s ease, visibility 0s linear ${sidebarOpen ? "0s" : "0.25s"}`,
+            boxShadow: sidebarOpen ? "8px 0 32px rgba(0,0,0,0.5)" : "none",
+          } : {}),
+        }}>
+
+                <div style={{ padding: "14px 16px", borderBottom: `0.5px solid ${C.border}` }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <button onClick={onBack} style={{ all: "unset", cursor: "pointer", fontFamily: "'JetBrains Mono', monospace", fontSize: 11, color: C.textMuted, background: C.elevated, border: `0.5px solid ${C.border}`, borderRadius: 8, padding: "4px 10px", marginRight: 4 }}>←</button>
             <div style={{ width: 28, height: 28, borderRadius: 8, background: C.greenDark, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, flexShrink: 0 }}>🦠</div>
-            <div>
+            <div style={{ minWidth: 0 }}>
               <div style={{ fontFamily: "'Inter', sans-serif", fontSize: 13, fontWeight: 500, color: C.textPrimary, lineHeight: 1.2 }}>PeriferiaLab</div>
               <div style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 10, color: C.textMuted, textTransform: "uppercase" as const, letterSpacing: "0.05em", marginTop: 1 }}>Simulador de Pandemias</div>
             </div>
+            {isNarrow && (
+              <button onClick={() => setSidebarOpen(false)} aria-label="Fechar configurações"
+                style={{ all: "unset", cursor: "pointer", marginLeft: "auto", fontSize: 18, lineHeight: 1, color: C.textMuted, padding: "4px 8px", borderRadius: 6, flexShrink: 0 }}>✕</button>
+            )}
           </div>
         </div>
 
@@ -926,7 +974,7 @@ function Screen2({ hypothesisId, cityId, hypothesisText, onBack }: {
         </SidebarSection>
 
         <div style={{ margin: "14px 16px" }}>
-          <button onClick={runSimulation} disabled={loading || isAnimating}
+          <button onClick={() => { runSimulation(); if (isNarrow) setSidebarOpen(false); }} disabled={loading || isAnimating}
             onMouseEnter={() => setSimHover(true)} onMouseLeave={() => setSimHover(false)}
             style={{ all: "unset", cursor: loading || isAnimating ? "default" : "pointer", width: "100%", boxSizing: "border-box" as const, padding: "11px 0", background: loading || isAnimating ? C.elevated : simHover ? C.greenHover : C.greenDark, borderRadius: 8, color: loading || isAnimating ? C.textMuted : "#fff", fontFamily: "'Inter', sans-serif", fontSize: 13, fontWeight: 500, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, transition: "background 0.15s ease" }}>
             {loading ? "⏳ Calculando..." : isAnimating ? `▶ Semana ${currentWeek} de ${weeks}` : "▶ Rodar Simulação"}
@@ -938,12 +986,18 @@ function Screen2({ hypothesisId, cityId, hypothesisText, onBack }: {
       <main style={{ flex: 1, background: C.bg, display: "flex", flexDirection: "column", overflow: "hidden", minWidth: 0 }}>
 
         {/* TOP BAR */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 20px", borderBottom: `0.5px solid ${C.border}`, flexShrink: 0 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10, padding: isPhone ? "12px 14px" : "14px 20px", borderBottom: `0.5px solid ${C.border}`, flexShrink: 0 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", minWidth: 0 }}>
+            {isNarrow && (
+              <button onClick={() => setSidebarOpen(true)} aria-label="Abrir configurações" aria-controls="sim-sidebar" aria-expanded={sidebarOpen}
+                style={{ all: "unset", cursor: "pointer", display: "flex", alignItems: "center", gap: 6, fontFamily: "'Inter', sans-serif", fontSize: 13, fontWeight: 500, color: C.textPrimary, background: C.elevated, border: `0.5px solid ${C.border}`, borderRadius: 8, padding: "6px 12px" }}>
+                <span style={{ fontSize: 15, lineHeight: 1 }}>☰</span> Configurar
+              </button>
+            )}
             <TagPill label={hyp.badge} bg="#0D2818" color={C.green} border={C.greenDark} />
             <span style={{ fontFamily: "'Inter', sans-serif", fontSize: 15, fontWeight: 500, color: C.textPrimary }}>{hyp.title}</span>
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             {result && !isAnimating && (
               <TagPill label="✓ CONCLUÍDA" bg="rgba(74,222,128,0.07)" color={C.green} border={C.green} />
             )}
@@ -953,7 +1007,7 @@ function Screen2({ hypothesisId, cityId, hypothesisText, onBack }: {
 
         {/* HYPOTHESIS BANNER */}
         {hypothesisText && (
-          <div style={{ margin: "12px 20px 0", background: "rgba(31,111,235,0.07)", border: "0.5px solid rgba(31,111,235,0.25)", borderRadius: 8, padding: "10px 14px", flexShrink: 0 }}>
+          <div style={{ margin: isPhone ? "12px 14px 0" : "12px 20px 0", background: "rgba(31,111,235,0.07)", border: "0.5px solid rgba(31,111,235,0.25)", borderRadius: 8, padding: "10px 14px", flexShrink: 0 }}>
             <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 10, color: C.skyBlue58, letterSpacing: "0.05em", textTransform: "uppercase" as const, display: "block", marginBottom: 4 }}>Hipótese testada</span>
             <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 13, color: C.skyBlue58, lineHeight: 1.55, margin: 0 }}>{hypothesisText}</p>
           </div>
@@ -970,15 +1024,15 @@ function Screen2({ hypothesisId, cityId, hypothesisText, onBack }: {
         <div style={{ flex: 1, overflowY: "auto" }}>
 
           {/* GRIDS */}
-          <div style={{ display: "flex", justifyContent: "center", gap: 32, padding: "16px 20px 0" }}>
-            <div style={{ width: 280, flexShrink: 0 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+             <div style={{ display: "flex", justifyContent: "center", flexWrap: "wrap", gap: isPhone ? 20 : 32, padding: isPhone ? "16px 14px 0" : "16px 20px 0" }}>
+             <div style={{ width: "100%", maxWidth: isPhone ? 420 : 280, flex: "1 1 220px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
                 <SectionLabel>Cenário 1 — Sem proteção</SectionLabel>
                 <span style={{ marginTop: -10, marginLeft: 10, flexShrink: 0 }}><TagPill label="CONTROLE" /></span>
               </div>
               <PopulationGrid data={activeResult?.scenario1 ?? null} week={currentWeek} label="s1" population={cityMeta.popFull} />
             </div>
-            <div style={{ width: 280, flexShrink: 0 }}>
+            <div style={{ width: "100%", maxWidth: isPhone ? 420 : 280, flex: "1 1 220px" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
                 <SectionLabel>Cenário 2 — Com medidas</SectionLabel>
                 <span style={{ marginTop: -10, flexShrink: 0 }}><TagPill label="INTERVENÇÃO" /></span>
@@ -1002,7 +1056,7 @@ function Screen2({ hypothesisId, cityId, hypothesisText, onBack }: {
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "32px 20px", gap: 12 }}>
               <div style={{ fontSize: 32 }}>🔬</div>
               <p style={{ fontFamily: "'Inter', sans-serif", fontSize: 14, color: C.textMuted, textAlign: "center" as const, lineHeight: 1.6, margin: 0 }}>
-                Configure as medidas na barra lateral e clique em<br />
+                Configure as medidas {isNarrow ? "em ☰ Configurar" : "na barra lateral"} e clique em<br />
                 <strong style={{ color: C.green }}>▶ Rodar Simulação</strong> para ver os resultados.
               </p>
             </div>
@@ -1011,7 +1065,7 @@ function Screen2({ hypothesisId, cityId, hypothesisText, onBack }: {
           {/* STATS */}
           {result && !isAnimating && (
             <>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10, padding: "12px 20px 14px" }}>
+              <div style={{ display: "grid", gridTemplateColumns: isPhone ? "1fr" : isNarrow ? "repeat(auto-fit, minmax(160px, 1fr))" : "repeat(3, 1fr)", gap: 10, padding: isPhone ? "12px 14px 14px" : "12px 20px 14px" }}>
                 {[
                   { value: result.scenario1.final_deaths.toLocaleString("pt-BR"), valueColor: C.red,     label: "mortes no cenário sem intervenção",      delta: `${((result.scenario1.final_deaths / result.scenario1.total_population) * 100).toFixed(1)}% da população simulada`, deltaColor: C.red     },
                   { value: result.scenario2.final_deaths.toLocaleString("pt-BR"), valueColor: C.green,   label: "mortes no cenário com intervenção",      delta: savedLives > 0 ? `${savedPct}% menos na população simulada` : "mesmo resultado",                                                       deltaColor: C.green   },
@@ -1026,8 +1080,8 @@ function Screen2({ hypothesisId, cityId, hypothesisText, onBack }: {
               </div>
 
               {/* CHART */}
-              <div style={{ padding: "0 20px 16px" }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+                            <div style={{ padding: isPhone ? "0 14px 16px" : "0 20px 16px" }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
                   <div>
                     <span style={{ fontFamily: "'Inter', sans-serif", fontSize: 13, fontWeight: 500, color: "#C9D1D9" }}>Número de mortes por semana</span>
                     <span style={{ fontFamily: "'Inter', sans-serif", fontSize: 12, color: C.textMuted, marginLeft: 8 }}>— quanto mais baixa a linha verde, melhor funcionou</span>
