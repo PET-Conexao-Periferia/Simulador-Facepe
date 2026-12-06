@@ -11,7 +11,7 @@ app = FastAPI(title="Simulador de Pandemia API")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 CITY_POPULATION = {
-    "igarassu": 115196, "goiana": 81055, "itapissuma": 27749, "itamaraca": 24540, "aracoiaba": 19243,
+    "jaguaruana": 33115, "tabuleiro-do-norte": 32122, "credo": 22564, "umirim": 17751, "ubajara": 34000
 }
 
 
@@ -33,7 +33,7 @@ DISTANCING_REDUCTION  = 0.30   # redução de contato por distanciamento social
 LOCKDOWN_REDUCTION     = 0.60  # redução de contato por lockdown rígido
 
 class SimulationRequest(BaseModel):
-    city: str = "igarassu"
+    city: str = "jaguaruana"
     weeks: int = 52
     contagion_factor: float = 0.5
     vaccination: bool = False
